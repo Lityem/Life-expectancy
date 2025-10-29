@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Life Expectancy Estimator — Lifestyle Quiz</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#0b1020;          /* deep navy */
+      --card:#111935;        /* card base */
+      --muted:#c7d2fe;       /* subtle text */
+      --text:#e5e7eb;        /* main text */
+      --brand:#7c3aed;       /* purple */
+      --brand-2:#06b6d4;     /* cyan */
+      --good:#10b981;        /* green */
+      --warn:#f59e0b;        /* amber */
+      --bad:#ef4444;         /* red */
+      --ring: 0 0 0 4px color-mix(in oklab, var(--brand) 30%, transparent);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(1200px 600px at 20% -10%, #1b2655 0%, transparent 60%),
+                  radial-gradient(800px 500px at 100% 0%, #07223b 0%, transparent 55%),
+                  var(--bg);
+      color:var(--text);
+      line-height:1.5;
+    }
+    .container{ max-width:980px; margin: 0 auto; padding: 24px; }
+    header{ text-align:center; padding: 28px 12px 8px; }
+    .title{ font-size: clamp(28px, 5vw, 42px); font-weight: 800; letter-spacing: -0.02em; }
+    .subtitle{ color: var(--muted); margin-top: 8px; font-size: 14px }
+
+    .card{
+      background: linear-gradient(180deg, color-mix(in oklab, var(--card) 96%, black), var(--card));
+      border: 1px solid rgba(255,255,255,.06);
+      box-shadow: 0 10px 40px rgba(0,0,0,.35);
+      border-radius: 20px; padding: 20px; backdrop-filter: blur(6px);
+    }
+
+    .progress{ height: 10px; background: rgba(255,255,255,.08); border-radius: 999px; overflow:hidden }
+    .progress > div{ height:100%; width:0%; background: linear-gradient(90deg, var(--brand), var(--brand-2)); transition: width .4s ease }
+
+    .steps{ margin-top: 18px; }
+    .step{ display:none; animation: fade .3s ease }
+    .step.active{ display:block }
+    @keyframes fade{ from{opacity:0; transform: translateY(8px)} to{opacity:1; transform:none} }
+
+    .grid{ display:grid; gap:16px }
+    @media (min-width:720px){ .grid.cols-2{ grid-template-columns: 1fr 1fr } }
+
+    label.q{ display:block; font-weight:600; margin-bottom:8px }
+
+    .field{ background: rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.09); border-radius:14px; padding:12px }
+    .choice{ display:flex; gap:8px; align-items:center; padding:10px 12px; border-radius:12px;
+      border:1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.03); cursor:pointer; }
+    .choice:hover{ outline: none; box-shadow: var(--ring) }
+    .choice input{ accent-color: var(--brand) }
+
+    .row{ display:flex; gap:12px; flex-wrap: wrap }
+    .btn{ appearance:none; border:0; border-radius: 12px; padding: 12px 16px; font-weight:600; cursor:pointer }
+    .btn-primary{ background: linear-gradient(90deg, var(--brand), var(--brand-2)); color:white }
+    .btn-ghost{ background: transparent; color: var(--text); border: 1px solid rgba(255,255,255,.15) }
+    .btn:disabled{ opacity:.5; cursor:not-allowed }
+
+    .hint{ color:var(--muted); font-size: 12px; margin-top: 6px }
+    .pill{ font-size: 12px; padding: 6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04) }
+
+    .result-big{ font-size: clamp(28px, 6vw, 56px); font-weight:800; letter-spacing:-0.02em }
+    .kpi{ display:grid; gap:12px; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); margin-top: 14px }
+    .kpi .box{ background: rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); border-radius: 16px; padding: 14px }
+    .trend.pos{ color: var(--good) }
+    .trend.neg{ color: var(--bad) }
+
+    footer{ color: var(--muted); font-size:12px; margin:24px auto 16px; max-width: 820px }
+    a{ color: color-mix(in oklab, var(--brand-2) 70%, white) }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="pill">100% local · your inputs never leave this page</div>
+      <h1 class="title">Lifestyle Longevity Quiz</h1>
+      <p class="subtitle">Estimate a <strong>rough life expectancy range</strong> based on everyday habits. This is for <em>education & vibes</em> — not medical advice.</p>
+    </header>
+
+    <div class="card" role="group" aria-labelledby="quiz">
+      <div class="progress" aria-label="Progress"><div id="bar"></div></div>
+
+      <form id="form" class="steps" novalidate>
+        <!-- STEP 1: basics -->
+        <section class="step active" data-step="1">
+          <h2 id="quiz" style="margin:8px 0 16px;">Basics</h2>
+          <div class="grid cols-2">
+            <div>
+              <label class="q" for="age">Your age</label>
+              <div class="field"><input id="age" name="age" type="number" min="10" max="100" placeholder="e.g., 25" required style="width:100%; background:transparent; border:0; outline:none; color:var(--text); font-size:16px"></div>
+              <p class="hint">Min 10 · Max 100</p>
+            </div>
+            <div>
+              <label class="q">Sex assigned at birth</label>
+              <div class="grid">
+                <label class="choice"><input type="radio" name="sex" value="male" required> Male</label>
+                <label class="choice"><input type="radio" name="sex" value="female"> Female</label>
+                <label class="choice"><input type="radio" name="sex" value="na"> Prefer not to say</label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- STEP 2: lifestyle -->
+        <section class="step" data-step="2">
+          <h2 style="margin:8px 0 16px;">Daily habits</h2>
+          <div class="grid cols-2">
+            <div>
+              <label class="q">Smoking</label>
+              <div class="grid">
+                <label class="choice"><input type="radio" name="smoke" value="none" required> Never</label>
+                <label class="choice"><input type="radio" name="smoke" value="lite"> Occasionally</label>
+                <label class="choice"><input type="radio" name="smoke" value="moderate"> &lt; 10 cig/day</label>
+                <label class="choice"><input type="radio" name="smoke" value="heavy"> ≥ 10 cig/day</label>
+              </div>
+            </div>
+            <div>
+              <label class="q">Alcohol</label>
+              <div class="grid">
+                <label class="choice"><input type="radio" name="alcohol" value="none" required> None</label>
+                <label class="choice"><input type="radio" name="alcohol" value="light"> 1–4 drinks/week</label>
+                <label class="choice"><input type="radio" name="alcohol" value="moderate"> 5–14 drinks/week</label>
+                <label class="choice"><input type="radio" name="alcohol" value="heavy"> 15+ drinks/week</label>
+              </div>
+            </div>
+            <div>
+              <label class="q" for="exercise">Exercise minutes/week</label>
+              <div class="field"><input id="exercise" name="exercise" type="range" min="0" max="400" step="10" value="120" style="width:100%"></div>
+              <div class="hint"><span id="exVal">120</span> min/week</div>
+            </div>
+            <div>
+              <label class="q">Diet quality</label>
+              <div class="grid">
+                <label class="choice"><input type="radio" name="diet" value="great" required> Whole‑foods heavy</label>
+                <label class="choice"><input type="radio" name="diet" value="ok"> Mixed / average</label>
+                <label class="choice"><input type="radio" name="diet" value="poor"> Ultra‑processed heavy</label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- STEP 3: sleep & body -->
+        <section class="step" data-step="3">
+          <h2 style="margin:8px 0 16px;">Sleep & Body</h2>
+          <div class="grid cols-2">
+            <div>
+              <label class="q">Sleep per night</label>
+              <div class="grid">
+                <label class="choice"><input type="radio" name="sleep" value="short" required> &lt; 6 h</label>
+                <label class="choice"><input type="radio" name="sleep" value="ok"> 6–7 h</label>
+                <label class="choice"><input type="radio" name="sleep" value="ideal"> 7–9 h</label>
+                <label class="choice"><input type="radio" name="sleep" value="long"> &gt; 9 h</label>
+              </div>
+            </div>
+            <div>
+              <label class="q">Body composition (self‑report)</label>
+              <div class="grid">
+                <label class="choice"><input type="radio" name="bmi" value="under" required> Underweight</label>
+                <label class="choice"><input type="radio" name="bmi" value="normal"> Healthy range</label>
+                <label class="choice"><input type="radio" name="bmi" value="over"> Overweight</label>
+                <label class="choice"><input type="radio" name="bmi" value="obese"> Obese</label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- STEP 4: health & safety -->
+        <section class="step" data-step="4">
+          <h2 style="margin:8px 0 16px;">Health & Safety</h2>
+          <div class="grid cols-2">
+            <div>
+              <label class="q">Blood pressure</label>
+              <div class="grid">
+                <label class="choice"><input type="radio" name="bp" value="normal" required> Normal / controlled</label>
+                <label class="choice"><input type="radio" name="bp" value="border"> Borderline</label>
+                <label class="choice"><input type="radio" name="bp" value="high"> High & uncontrolled</label>
+              </div>
+            </div>
+            <div>
+              <label class="q">Diabetes</label>
+              <div class="grid">
+                <label class="choice"><input type="radio" name="dm" value="no" required> No</label>
+                <label class="choice"><input type="radio" name="dm" value="pre"> Prediabetes</label>
+                <label class="choice"><input type="radio" name="dm" value="yes"> Yes / uncontrolled</label>
+              </div>
+            </div>
+            <div>
+              <label class="q">Stress level</label>
+              <div class="grid">
+                <label class="choice"><input type="radio" name="stress" value="low" required> Low</label>
+                <label class="choice"><input type="radio" name="stress" value="med"> Moderate</label>
+                <label class="choice"><input type="radio" name="stress" value="high"> High / chronic</label>
+              </div>
+            </div>
+            <div>
+              <label class="q">Social connection</label>
+              <div class="grid">
+                <label class="choice"><input type="radio" name="social" value="strong" required> Strong weekly ties</label>
+                <label class="choice"><input type="radio" name="social" value="some"> Somewhat connected</label>
+                <label class="choice"><input type="radio" name="social" value="isolated"> Isolated</label>
+              </div>
+            </div>
+            <div>
+              <label class="q">Seatbelt/helmet use</label>
+              <div class="grid">
+                <label class="choice"><input type="radio" name="safety" value="always" required> Always</label>
+                <label class="choice"><input type="radio" name="safety" value="sometimes"> Sometimes</label>
+                <label class="choice"><input type="radio" name="safety" value="never"> Never</label>
+              </div>
+            </div>
+            <div>
+              <label class="q">Family history (early CVD/cancer)</label>
+              <div class="grid">
+                <label class="choice"><input type="radio" name="family" value="none" required> None known</label>
+                <label class="choice"><input type="radio" name="family" value="one"> One close relative</label>
+                <label class="choice"><input type="radio" name="family" value="multi"> Multiple / early (&lt;60)</label>
+              </div>
+            </div>
+            <div>
+              <label class="q">Air pollution exposure</label>
+              <div class="grid">
+                <label class="choice"><input type="radio" name="air" value="low" required> Low / suburban</label>
+                <label class="choice"><input type="radio" name="air" value="med"> Moderate urban</label>
+                <label class="choice"><input type="radio" name="air" value="high"> Heavy / occupational</label>
+              </div>
+            </div>
+            <div>
+              <label class="q">Annual preventive checkups</label>
+              <div class="grid">
+                <label class="choice"><input type="radio" name="check" value="yes" required> Yes</label>
+                <label class="choice"><input type="radio" name="check" value="no"> No</label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- STEP 5: results -->
+        <section class="step" data-step="5" aria-live="polite">
+          <h2 style="margin:8px 0 10px;">Your rough estimate</h2>
+          <div class="result-big" id="ageOut">–</div>
+          <div class="kpi">
+            <div class="box"><div class="pill">Estimated year</div><div id="yearOut" style="font-weight:700; font-size:22px; margin-top:6px;">–</div></div>
+            <div class="box"><div class="pill">Remaining years</div><div id="remainOut" style="font-weight:700; font-size:22px; margin-top:6px;">–</div></div>
+            <div class="box"><div class="pill">Uncertainty</div><div id="rangeOut" style="font-weight:700; font-size:22px; margin-top:6px;">± 3 years</div></div>
+          </div>
+
+          <div style="margin-top:16px">
+            <div class="pill">Top factors</div>
+            <ul id="factors" style="margin:8px 0 0 18px; line-height:1.7"></ul>
+          </div>
+
+          <div style="margin-top:16px">
+            <div class="pill">Quick wins (what could help)</div>
+            <ul id="advice" style="margin:8px 0 0 18px; line-height:1.7"></ul>
+          </div>
+
+          <p class="hint" style="margin-top:12px">This is a lightweight heuristic, not destiny. Please don’t use it to make medical decisions; talk to a clinician for personalized advice.</p>
+        </section>
+
+        <div class="row" style="margin-top:18px">
+          <button type="button" id="back" class="btn btn-ghost">Back</button>
+          <button type="button" id="next" class="btn btn-primary">Next</button>
+          <button type="submit" id="calc" class="btn btn-primary" style="display:none">See my estimate</button>
+          <button type="button" id="reset" class="btn btn-ghost" style="margin-left:auto; display:none">Start over</button>
+        </div>
+      </form>
+    </div>
+
+    <footer>
+      <strong>Friendly disclaimer:</strong> mortality is complex and influenced by biology, environment, access to care, chance, and more. This tool is for education/entertainment only.
+    </footer>
+  </div>
+
+  <script>
+    // --- helpers
+    const $ = (q,el=document)=>el.querySelector(q);
+    const $$ = (q,el=document)=>Array.from(el.querySelectorAll(q));
+    const clamp = (n,min,max)=>Math.min(Math.max(n,min),max);
+
+    const form = $('#form');
+    const steps = $$('.step');
+    const bar = $('#bar');
+    const backBtn = $('#back');
+    const nextBtn = $('#next');
+    const calcBtn = $('#calc');
+    const resetBtn = $('#reset');
+
+    let i = 0; // step index
+    const total = steps.length;
+
+    function updateUI(){
+      steps.forEach((s,idx)=> s.classList.toggle('active', idx === i));
+      const pct = (i)/(total-1) * 100;
+      bar.style.width = pct + '%';
+      backBtn.style.display = i===0 ? 'none':'inline-block';
+      nextBtn.style.display = i===total-1 ? 'none':'inline-block';
+      calcBtn.style.display = i===total-1 ? 'inline-block':'none';
+      resetBtn.style.display = i===total-1 ? 'inline-block':'none';
+      window.scrollTo({top:0, behavior:'smooth'});
+    }
+
+    function stepValid(idx){
+      // require all required inputs in this step to be filled
+      const required = $$('input[required]', steps[idx]);
+      for(const el of required){
+        if(el.type === 'radio'){
+          // at least one in the radio group
+          const name = el.name;
+          const group = $$(`input[name="${name}"]`, steps[idx]);
+          if(!group.some(g=>g.checked)) return false;
+        }else{
+          if(!el.value) return false;
+          if(el.name==='age' && (el.value < 10 || el.value > 100)) return false;
+        }
+      }
+      return true;
+    }
+
+    nextBtn.addEventListener('click', ()=>{
+      if(!stepValid(i)){
+        alert('Fill this step first ✍️');
+        return;
+      }
+      i = clamp(i+1, 0, total-1);
+      updateUI();
+    });
+    backBtn.addEventListener('click', ()=>{ i = clamp(i-1, 0, total-1); updateUI(); });
+    resetBtn.addEventListener('click', ()=>{ form.reset(); i=0; updateUI(); $('#exVal').textContent='120'; $('#exercise').value=120; });
+
+    $('#exercise').addEventListener('input', (e)=>{ $('#exVal').textContent = e.target.value; });
+
+    form.addEventListener('submit', (e)=>{
+      e.preventDefault();
+      if(!stepValid(i)) return alert('Please complete all required fields.');
+      const data = Object.fromEntries(new FormData(form).entries());
+      const ex = parseInt(data.exercise||'0',10);
+      const age = parseInt(data.age,10);
+
+      // Baseline life expectancy (rough global heuristic)
+      let base = 81; // neutral baseline
+      if(data.sex==='male') base -= 3;
+      if(data.sex==='female') base += 2;
+
+      // Adjustments map collects factor name and delta for transparency
+      const bumps = [];
+      const push = (label, delta)=>{ bumps.push({label, delta}); base += delta; };
+
+      // Smoking
+      if(data.smoke==='lite') push('Occasional smoking', -2);
+      if(data.smoke==='moderate') push('Smoking (<10/day)', -5);
+      if(data.smoke==='heavy') push('Heavy smoking (≥10/day)', -10);
+      if(data.smoke==='none') push('Non‑smoker', +1);
+
+      // Alcohol
+      if(data.alcohol==='light') push('Light alcohol (1–4/wk)', 0);
+      if(data.alcohol==='moderate') push('Moderate alcohol (5–14/wk)', -2);
+      if(data.alcohol==='heavy') push('Heavy alcohol (15+/wk)', -5);
+      if(data.alcohol==='none') push('No alcohol', +1);
+
+      // Exercise
+      if(ex >= 150) push('Adequate exercise (≥150 min/wk)', +3);
+      else if(ex >= 60) push('Some exercise (60–149)', +1);
+      else if(ex > 0) push('Low exercise (&lt;60)', -2);
+      else push('Sedentary', -4);
+
+      // Diet
+      if(data.diet==='great') push('Whole‑foods‑leaning diet', +2);
+      if(data.diet==='ok') push('Mixed diet', 0);
+      if(data.diet==='poor') push('Ultra‑processed heavy diet', -2);
+
+      // Sleep
+      if(data.sleep==='ideal') push('7–9 h sleep', +2);
+      if(data.sleep==='ok') push('6–7 h sleep', +1);
+      if(data.sleep==='short') push('Short sleep (&lt;6 h)', -2);
+      if(data.sleep==='long') push('Long sleep (&gt;9 h)', -1);
+
+      // Body comp
+      if(data.bmi==='normal') push('Healthy body composition', +2);
+      if(data.bmi==='over') push('Overweight', -2);
+      if(data.bmi==='obese') push('Obesity', -5);
+      if(data.bmi==='under') push('Underweight', -2);
+
+      // BP & Diabetes
+      if(data.bp==='border') push('Borderline blood pressure', -1);
+      if(data.bp==='high') push('High BP (uncontrolled)', -3);
+      if(data.bp==='normal') push('BP normal/controlled', +1);
+
+      if(data.dm==='pre') push('Prediabetes', -1);
+      if(data.dm==='yes') push('Diabetes (uncontrolled)', -3);
+
+      // Psychosocial
+      if(data.stress==='high') push('High chronic stress', -2);
+      if(data.stress==='med') push('Moderate stress', -1);
+      if(data.stress==='low') push('Low stress', +1);
+
+      if(data.social==='strong') push('Strong social ties', +2);
+      if(data.social==='some') push('Some social ties', 0);
+      if(data.social==='isolated') push('Social isolation', -2);
+
+      // Safety
+      if(data.safety==='always') push('Consistent seatbelt/helmet use', +1);
+      if(data.safety==='sometimes') push('Inconsistent safety gear', -1);
+      if(data.safety==='never') push('No safety gear', -2);
+
+      // Family history & environment
+      if(data.family==='one') push('Family history (one)', -1);
+      if(data.family==='multi') push('Family history (multiple/early)', -2);
+
+      if(data.air==='med') push('Urban air exposure', -1);
+      if(data.air==='high') push('Heavy pollution exposure', -2);
+
+      if(data.check==='yes') push('Annual preventive checkups', +1);
+      if(data.check==='no') push('Skips preventive checkups', 0);
+
+      // Final estimate with uncertainty buffer
+      // Clamp realistic bounds
+      let predictedAge = clamp(Math.round(base), 60, 100);
+      if(predictedAge <= age) predictedAge = clamp(age + 1, 60, 100);
+
+      const spread = 3; // ± years uncertainty (toy)
+      const low = clamp(predictedAge - spread, age+1, 100);
+      const high = clamp(predictedAge + spread, age+1, 105);
+
+      // Outputs
+      const nowYear = new Date().getFullYear();
+      const remain = predictedAge - age;
+      const yearLow = nowYear + (low - age);
+      const yearHigh = nowYear + (high - age);
+
+      // Sort factors by absolute impact (top 5)
+      const top = bumps.slice().sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)).slice(0,5);
+
+      // Advice based on negatives
+      const advice = [];
+      if(['lite','moderate','heavy'].includes(data.smoke)) advice.push('Quitting smoking is one of the biggest W’s for longevity.');
+      if(data.alcohol==='heavy') advice.push('Cutting heavy drinking down to social levels can help risk across the board.');
+      if(ex < 150) advice.push('Aim for ≥150 min/week moderate activity (e.g., brisk walking, cycling).');
+      if(data.diet==='poor') advice.push('Swap in more plants, fiber, legumes; shrink ultra‑processed snacks/meats.');
+      if(['short','long'].includes(data.sleep)) advice.push('Nudge sleep toward a steady 7–9 hours with a wind‑down routine.');
+      if(['over','obese','under'].includes(data.bmi)) advice.push('Work with a clinician on a sustainable body‑composition plan.');
+      if(['border','high'].includes(data.bp)) advice.push('Get BP re‑checked; manage with lifestyle and clinician guidance.');
+      if(['pre','yes'].includes(data.dm)) advice.push('Screening + nutrition + activity can meaningfully help glucose control.');
+      if(['med','high'].includes(data.stress)) advice.push('Micro‑breaks, walks, breathwork, and social time can de‑stress the system.');
+      if(['some','isolated'].includes(data.social)) advice.push('Regular hangouts or group activities correlate with longer life.');
+      if(['sometimes','never'].includes(data.safety)) advice.push('Seatbelts/helmets every time = easy risk reduction.');
+      if(data.air!=='low') advice.push('Reduce exposure (indoor filters, routes off busy roads) when possible.');
+      if(data.check==='no') advice.push('Annual preventive checkups can catch issues early.');
+
+      // Inject UI
+      $('#ageOut').textContent = `${predictedAge} years old (≈ ${low}–${high})`;
+      $('#yearOut').textContent = `${yearLow} – ${yearHigh}`;
+      $('#remainOut').textContent = `${remain} years`;
+
+      const fac = $('#factors'); fac.innerHTML='';
+      top.forEach(f=>{
+        const li = document.createElement('li');
+        li.innerHTML = `${f.label}: <span class="${f.delta>=0?'trend pos':'trend neg'}">${f.delta>=0?'+':''}${f.delta} yrs</span>`;
+        fac.appendChild(li);
+      });
+
+      const adv = $('#advice'); adv.innerHTML='';
+      (advice.length?advice:['You’re doing great on the big levers — keep going!']).slice(0,6).forEach(t=>{
+        const li = document.createElement('li'); li.textContent = t; adv.appendChild(li);
+      });
+
+      // Jump to results
+      i = total-1; updateUI();
+    });
+
+    updateUI();
+  </script>
+</body>
+</html>
